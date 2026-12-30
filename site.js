@@ -99,3 +99,24 @@ if(print) print.onclick = () => {
     : 'You skipped the question at the start, so you got the default version. Go back, answer it, and watch the shelf change.';
   $('.printer').replaceChildren(r);
 };
+
+/* checkout belts: they move only on screen, can be stopped, and stay still (but scrollable) with reduced motion */
+(function(){
+  const sec=document.getElementById('belts'); if(!sec) return;
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches, stop=document.getElementById('stop');
+  let stopped=still;
+  const seen=new Set(), sync=v=>{ if(seen.has(v)&&!stopped) v.play().catch(()=>{}); else v.pause(); };
+  const vis=new IntersectionObserver(es=>es.forEach(e=>{ e.isIntersecting?seen.add(e.target):seen.delete(e.target); sync(e.target); }));
+  const fill=()=>sec.querySelectorAll('.belt').forEach(b=>{
+    const run=b.querySelector('.run'), set=run.firstElementChild, w=set.getBoundingClientRect().width;
+    const need=Math.ceil(innerWidth/w)+1;
+    while(run.children.length<need){ const c=set.cloneNode(true); c.setAttribute('aria-hidden','true'); run.append(c); c.querySelectorAll('video').forEach(v=>{v.muted=true;vis.observe(v);}); }
+    b.style.setProperty('--w',w+'px'); b.style.setProperty('--t',Math.round(w/38)+'s'); b.classList.add('on');
+  });
+  sec.querySelectorAll('video').forEach(v=>{v.muted=true;vis.observe(v);});
+  if(still){ sec.querySelectorAll('video').forEach(v=>v.controls=true); return; }
+  fill(); addEventListener('resize',fill);
+  new IntersectionObserver(e=>sec.classList.toggle('away',!e[0].isIntersecting)).observe(sec);
+  stop.hidden=false;
+  stop.onclick=()=>{ stopped=!stopped; sec.classList.toggle('stopped',stopped); stop.textContent=stopped?'Start the belts':'Stop the belts'; sec.querySelectorAll('video').forEach(sync); };
+})();
